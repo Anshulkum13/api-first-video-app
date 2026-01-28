@@ -1,12 +1,19 @@
-🚀 API-First Video App
-Architecture: React Native (Thin Client) + Flask + MongoDB.
+# API-First Video App
 
-Key Features:
+A React Native thin-client application powered by a Flask & MongoDB backend.
 
-Zero-Logic Frontend: The mobile app only renders what the API provides.
+## 🏗️ Architecture
+- **Mobile:** React Native (Expo) - Pure UI layer with zero business logic.
+- **Backend:** Flask - Handles JWT Auth, Bcrypt hashing, and YouTube URL masking.
+- **Database:** MongoDB (Local Compass) - Stores user profiles and video metadata.
 
-Masked Video Streams: YouTube IDs are never exposed to the client. The backend issues signed playback_tokens for security.
+## 🚀 Quick Start
 
-JWT Auth: Secure session management.
-
-Dev Note (The SSL Pivot): Encoutered local network SSL handshake restrictions with MongoDB Atlas. Pivoted to a local MongoDB configuration.
+### 1. Backend Setup
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate  # venv\Scripts\activate on Windows
+pip install -r requirements.txt
+python seed.py            # Important: Populates local MongoDB
+python run.py

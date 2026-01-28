@@ -1,43 +1,40 @@
-import os
+import bcrypt
 from pymongo import MongoClient
-from dotenv import load_dotenv
 
-load_dotenv()
+# Local MongoDB connection
+client = MongoClient("mongodb://127.0.0.1:27017/")
+db = client.video_app
 
-def seed_videos():
-    mongo_uri = os.getenv("MONGO_URI")
-    
-    # Create the client
-    client = MongoClient(mongo_uri)
-    
-    # FIX: Use get_default_database() or specify the name explicitly
-    # This ignores the ?retryWrites=... part of the string
-    db = client.get_database("videoApp") 
-    
-    print(f"Connecting to database: {db.name}")
-
-    # Clear existing
+def seed_db():
+    db.users.delete_many({})
     db.videos.delete_many({})
 
-    sample_videos = [
+    # Hash password for security requirement
+    hashed_pw = bcrypt.hashpw("password123".encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    
+    db.users.insert_one({
+        "name": "Anshul Kumar",
+        "email": "test@test.com",
+        "password": hashed_pw
+    })
+
+    db.videos.insert_many([
         {
-            "title": "How Startups Fail",
-            "description": "Lessons from real founders.",
-            "youtube_id": "dQw4w9WgXcQ", 
+            "title": "Introduction to API-First",
+            "description": "Why thin clients are the future of mobile dev.",
+            "youtube_id": "dQw4w9WgXcQ",
             "thumbnail_url": "https://img.youtube.com/vi/dQw4w9WgXcQ/0.jpg",
             "is_active": True
         },
         {
-            "title": "The API-First Revolution",
-            "description": "Why building backends first is the future.",
-            "youtube_id": "30PjV28-G8o",
-            "thumbnail_url": "https://img.youtube.com/vi/30PjV28-G8o/0.jpg",
+            "title": "Flask + React Native",
+            "description": "Full-stack integration patterns.",
+            "youtube_id": "M5Vv1fN-4wI",
+            "thumbnail_url": "https://img.youtube.com/vi/M5Vv1fN-4wI/0.jpg",
             "is_active": True
         }
-    ]
-
-    db.videos.insert_many(sample_videos)
-    print("✅ Successfully seeded Cluster0!")
+    ])
+    print("Database Seeded Successfully!")
 
 if __name__ == "__main__":
-    seed_videos()
+    seed_db()

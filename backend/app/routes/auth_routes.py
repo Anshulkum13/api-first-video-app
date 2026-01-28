@@ -1,45 +1,60 @@
-from flask import Blueprint, request, jsonify
-from flask_jwt_extended import create_access_token, jwt_required, get_jwt_identity
-from app.extensions import mongo, bcrypt # Assuming you have these in extensions.py
-from bson import ObjectId
+import jwt
+import datetime
+import bcrypt
+from flask import Blueprint, request, jsonify, current_app
+from ..extensions import mongo
 
 auth_bp = Blueprint('auth', __name__)
 
-@auth_bp.route('/auth/signup', methods=['POST'])
-def signup():
-    data = request.get_json()
-    if not data.get('email') or not data.get('password'):
-        return jsonify({"msg": "Missing fields"}), 400
-
-    if mongo.db.users.find_one({"email": data['email']}):
-        return jsonify({"msg": "User already exists"}), 400
-
-    hashed_pw = bcrypt.generate_password_hash(data['password']).decode('utf-8')
-    mongo.db.users.insert_one({
-        "name": data.get('name'),
-        "email": data['email'],
-        "password": hashed_pw
-    })
-    return jsonify({"msg": "User created"}), 201
-
-@auth_bp.route('/auth/login', methods=['POST'])
+@auth_bp.route('/login', methods=['POST'])
 def login():
     data = request.get_json()
-    user = mongo.db.users.find_one({"email": data.get('email')})
+    email = data.get('email')
+    password = data.get('password')
 
-    if user and bcrypt.check_password_hash(user['password'], data.get('password')):
-        # identity is the string version of the MongoDB ObjectId
-        access_token = create_access_token(identity=str(user['_id']))
-        return jsonify(access_token=access_token), 200
+    if not email or not password:
+        return jsonify({"message": "Email and password are required"}), 400
 
-    return jsonify({"msg": "Invalid credentials"}), 401
+    user = mongo.db.users.find_one({"email": email})
 
-@auth_bp.route('/auth/me', methods=['GET'])
-@jwt_required()
-def get_me():
-    user_id = get_jwt_identity()
-    user = mongo.db.users.find_one({"_id": ObjectId(user_id)})
-    return jsonify({
-        "name": user.get('name'),
-        "email": user.get('email')
-    }), 200
+    if user and bcrypt.checkpw(password.encode('utf-8'), user['password'].encode('utf-8')):
+        payload = {
+            'user_id': str(user['_id']),
+            'email': user['email'],
+            'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+        }
+        
+        secret_key = current_app.config.get('JWT_SECRET', 'super-secret-key')
+        token = jwt.encode(payload, secret_key, algorithm="HS256")
+        
+        # Ensure token is a string (PyJWT 2.0+ does this automatically)
+        return jsonify({
+            "token": token,
+            "user": {
+                "name": user.get('name', 'User'),
+                "email": user['email']
+            }
+        }), 200
+    
+    return jsonify({"message": "Invalid credentials"}), 401
+
+@auth_bp.route('/me', methods=['GET']) # Renamed to match "GET /auth/me" requirement
+def get_profile():
+    auth_header = request.headers.get('Authorization')
+    if not auth_header or not auth_header.startswith('Bearer '):
+        return jsonify({"message": "Token missing"}), 401
+    
+    token = auth_header.split(" ")[1]
+    secret_key = current_app.config.get('JWT_SECRET', 'super-secret-key')
+
+    try:
+        decoded = jwt.decode(token, secret_key, algorithms=["HS256"])
+        user = mongo.db.users.find_one({"email": decoded['email']})
+        return jsonify({
+            "name": user.get('name'),
+            "email": user.get('email')
+        }), 200
+    except jwt.ExpiredSignatureError:
+        return jsonify({"message": "Token expired"}), 401
+    except jwt.InvalidTokenError:
+        return jsonify({"message": "Invalid token"}), 401

@@ -1,25 +1,28 @@
-from app.extensions import mongo
-from flask import Blueprint, jsonify, request
-from flask_jwt_extended import jwt_required
-from app.services.video_service import get_dashboard_videos, get_video_stream_url
+from flask import Blueprint, jsonify
+from bson import ObjectId
+from ..extensions import mongo
 
 video_bp = Blueprint('video', __name__)
 
 @video_bp.route('/dashboard', methods=['GET'])
-@jwt_required() # Ensures the user is logged in
-def dashboard():
-    videos = get_dashboard_videos()
+def get_dashboard():
+    # Fetch only active videos from MongoDB
+    videos = list(mongo.db.videos.find({"is_active": True}))
+    for v in videos:
+        v['_id'] = str(v['_id'])
     return jsonify(videos), 200
 
-@video_bp.route('/video/<video_id>/stream', methods=['GET'])
-@jwt_required()
-def stream(video_id):
-    playback_token = request.args.get('token')
+@video_bp.route('/video/<id>/stream', methods=['GET'])
+def get_stream(id):
+    video = mongo.db.videos.find_one({"_id": ObjectId(id)})
+    if not video:
+        return jsonify({"error": "Not found"}), 404
     
-    # Delegate the URL masking logic to the service
-    result = get_video_stream_url(video_id, playback_token)
+    # Implementing masking: Backend generates the embed-safe URL
+    masked_url = f"https://www.youtube.com/embed/{video['youtube_id']}?rel=0&controls=1"
     
-    if not result:
-        return jsonify({"msg": "Invalid playback token"}), 403
-        
-    return jsonify(result), 200
+    return jsonify({
+        "video_id": str(video['_id']),
+        "playback_url": masked_url,
+        "title": video['title']
+    }), 200

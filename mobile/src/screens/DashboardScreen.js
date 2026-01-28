@@ -14,10 +14,11 @@ const DashboardScreen = ({ navigation }) => {
 
   const fetchVideos = async () => {
     try {
-      const response = await apiClient.get('/dashboard');
+      // API-First: Data is fetched entirely from the backend
+      const response = await apiClient.get('/video/dashboard');
       setVideos(response.data);
     } catch (error) {
-      console.error("Error fetching videos", error);
+      console.error("Error fetching dashboard content:", error);
     } finally {
       setLoading(false);
     }
@@ -26,10 +27,7 @@ const DashboardScreen = ({ navigation }) => {
   const renderVideoTile = ({ item }) => (
     <TouchableOpacity 
       style={styles.tile} 
-      onPress={() => navigation.navigate('VideoPlayer', { 
-        videoId: item.id, 
-        playbackToken: item.playback_token 
-      })}
+      onPress={() => navigation.navigate('VideoPlayer', { videoId: item._id })}
     >
       <Image source={{ uri: item.thumbnail_url }} style={styles.thumbnail} />
       <View style={styles.info}>
@@ -39,18 +37,21 @@ const DashboardScreen = ({ navigation }) => {
     </TouchableOpacity>
   );
 
-  if (loading) return <ActivityIndicator size="large" style={{flex:1}} />;
+  if (loading) return (
+    <View style={styles.centered}><ActivityIndicator size="large" color="#000" /></View>
+  );
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Recommended</Text>
-        <TouchableOpacity onPress={logout}><Text style={{color: 'red'}}>Logout</Text></TouchableOpacity>
+        <TouchableOpacity onPress={logout}><Text style={styles.logoutBtn}>Logout</Text></TouchableOpacity>
       </View>
       <FlatList
         data={videos}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item._id}
         renderItem={renderVideoTile}
+        contentContainerStyle={{ paddingBottom: 20 }}
       />
     </View>
   );
@@ -58,10 +59,12 @@ const DashboardScreen = ({ navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8f8f8' },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { flexDirection: 'row', justifyContent: 'space-between', padding: 20, paddingTop: 50, backgroundColor: '#fff' },
-  headerTitle: { fontSize: 20, fontWeight: 'bold' },
-  tile: { backgroundColor: '#fff', marginBottom: 15, overflow: 'hidden' },
-  thumbnail: { width: '100%', height: 200 },
+  headerTitle: { fontSize: 22, fontWeight: 'bold' },
+  logoutBtn: { color: 'red', fontWeight: 'bold' },
+  tile: { backgroundColor: '#fff', marginBottom: 15, elevation: 2 },
+  thumbnail: { width: '100%', height: 210 },
   info: { padding: 15 },
   title: { fontSize: 18, fontWeight: 'bold', marginBottom: 5 },
   description: { color: '#666', fontSize: 14 },
